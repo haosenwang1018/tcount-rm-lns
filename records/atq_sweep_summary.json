@@ -1,0 +1,112 @@
+[
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "hamming_15_med_block2",
+    "m": 59,
+    "atq_sota_t": 118,
+    "new_t": 112,
+    "improvement": 6,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/hamming_15_med_block2.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "mod_adder_1024_block9",
+    "m": 56,
+    "atq_sota_t": 89,
+    "new_t": 85,
+    "improvement": 4,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/mod_adder_1024_block9.json"
+  },
+  {
+    "npz": "multiplication_finite_fields_no_gadgets.npz",
+    "key": "gf_2pow10_mult_comp1",
+    "m": 30,
+    "atq_sota_t": 196,
+    "new_t": 194,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/gf_2pow10_mult_comp1.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "hamming_15_high_block4",
+    "m": 57,
+    "atq_sota_t": 94,
+    "new_t": 92,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/hamming_15_high_block4.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "hamming_15_high_block6",
+    "m": 50,
+    "atq_sota_t": 77,
+    "new_t": 75,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/hamming_15_high_block6.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "hamming_15_high_block8",
+    "m": 58,
+    "atq_sota_t": 100,
+    "new_t": 98,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/hamming_15_high_block8.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "hamming_15_high_block9",
+    "m": 59,
+    "atq_sota_t": 99,
+    "new_t": 97,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/hamming_15_high_block9.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "mod_adder_1024_block6",
+    "m": 52,
+    "atq_sota_t": 83,
+    "new_t": 81,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/mod_adder_1024_block6.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "qcla_mod_7_block2",
+    "m": 59,
+    "atq_sota_t": 104,
+    "new_t": 102,
+    "improvement": 2,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/qcla_mod_7_block2.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "mod_adder_1024_block3",
+    "m": 53,
+    "atq_sota_t": 76,
+    "new_t": 75,
+    "improvement": 1,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/mod_adder_1024_block3.json"
+  },
+  {
+    "npz": "benchmarks_no_gadgets.npz",
+    "key": "mod_adder_1024_block7",
+    "m": 59,
+    "atq_sota_t": 87,
+    "new_t": 86,
+    "improvement": 1,
+    "verified": true,
+    "file": "/Users/sen/Desktop/Alignment/quantum_records/results/atq_records/mod_adder_1024_block7.json"
+  }
+]

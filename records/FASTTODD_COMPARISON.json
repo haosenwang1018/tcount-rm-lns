@@ -1,0 +1,101 @@
+[
+  {
+    "key": "hamming_15_med_block2",
+    "m": 59,
+    "atq": 118,
+    "fasttodd": 116,
+    "tohpe": 118,
+    "ours": 112,
+    "status": "BEATS ALL (-4)"
+  },
+  {
+    "key": "mod_adder_1024_block9",
+    "m": 56,
+    "atq": 89,
+    "fasttodd": 87,
+    "tohpe": 89,
+    "ours": 85,
+    "status": "BEATS ALL (-2)"
+  },
+  {
+    "key": "gf_2pow10_mult_comp1",
+    "m": 30,
+    "atq": 196,
+    "fasttodd": 193,
+    "tohpe": 195,
+    "ours": 194,
+    "status": "BEHIND (+1)"
+  },
+  {
+    "key": "hamming_15_high_block4",
+    "m": 57,
+    "atq": 94,
+    "fasttodd": 92,
+    "tohpe": 94,
+    "ours": 92,
+    "status": "TIED SOTA"
+  },
+  {
+    "key": "hamming_15_high_block6",
+    "m": 50,
+    "atq": 77,
+    "fasttodd": 75,
+    "tohpe": 77,
+    "ours": 75,
+    "status": "TIED SOTA"
+  },
+  {
+    "key": "hamming_15_high_block8",
+    "m": 58,
+    "atq": 100,
+    "fasttodd": 100,
+    "tohpe": 100,
+    "ours": 98,
+    "status": "BEATS ALL (-2)"
+  },
+  {
+    "key": "hamming_15_high_block9",
+    "m": 59,
+    "atq": 99,
+    "fasttodd": 99,
+    "tohpe": 99,
+    "ours": 97,
+    "status": "BEATS ALL (-2)"
+  },
+  {
+    "key": "mod_adder_1024_block6",
+    "m": 52,
+    "atq": 83,
+    "fasttodd": 81,
+    "tohpe": 83,
+    "ours": 81,
+    "status": "TIED SOTA"
+  },
+  {
+    "key": "qcla_mod_7_block2",
+    "m": 59,
+    "atq": 104,
+    "fasttodd": 104,
+    "tohpe": 104,
+    "ours": 102,
+    "status": "BEATS ALL (-2)"
+  },
+  {
+    "key": "mod_adder_1024_block3",
+    "m": 53,
+    "atq": 76,
+    "fasttodd": 76,
+    "tohpe": 76,
+    "ours": 75,
+    "status": "BEATS ALL (-1)"
+  },
+  {
+    "key": "mod_adder_1024_block7",
+    "m": 59,
+    "atq": 87,
+    "fasttodd": 87,
+    "tohpe": 87,
+    "ours": 86,
+    "status": "BEATS ALL (-1)"
+  }
+]

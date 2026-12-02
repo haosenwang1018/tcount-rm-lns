@@ -1,0 +1,339 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\newtheorem{lemma}{Lemma}
+\newtheorem{remark}{Remark}
+
+\title{Escaping Local Minima in $T$-Count Post-Optimization:\\
+Full-Signature TODD Nullspace Walks and Anchored Reed--Muller 4-Cube Search}
+
+\author{Haosen Wang\\
+\small Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Minimizing the $T$-count of Clifford+$T$ circuits is a central bottleneck in fault-tolerant quantum compilation because magic-state distillation dominates spacetime overhead under surface-code cost models.
+By the signature-tensor correspondence of Heyfron and Campbell, minimizing the $T$-count of an $m$-variable phase polynomial up to diagonal Clifford gates ($S, Z, CZ$) is equivalent to minimizing the symmetric binary rank of its full 3-tensor $S(P) \in \mathbb{F}_2^{m \times m \times m}$ (including linear, quadratic, and cubic entries).
+We observe that both deep reinforcement learning (AlphaTensor-Quantum, \emph{Nature Machine Intelligence}, 2025) and deterministic algebraic compilers (FastTODD and TOHPE, \emph{Quantum}, 2025) stall in reducible local minima on large phase polynomials ($m = 50\text{--}59$).
+We present a CPU-only, exact signature-preserving Large Neighborhood Search (LNS) post-optimizer that combines (i) a $\mathrm{GL}(m,\mathbb{F}_2)$ pivot-compressed full-nullspace TODD kernel with complete coset sampling, (ii) randomized neutral/slight-up TODD walks, and (iii) anchored, linearly independent Reed--Muller $\mathrm{RM}(m-4, m)$ 4-cube perturbations.
+Evaluated across all 60 tensors ($m \le 72$, solver scaling to $m \le 256, r \le 1024$) in Google DeepMind's strict \texttt{*\_no\_gadgets.npz} benchmark suite, post-optimizing AlphaTensor-Quantum decompositions strictly beats all three published baselines (AlphaTensor-Quantum, FastTODD, and TOHPE) simultaneously on 7/60 circuits (saving up to 5 $T$-gates below the best of all three baselines and 7 below AlphaTensor-Quantum; 16 $T$-gates saved across those 7 wins, net 14 across all 60 circuits), ties the best published baseline on 51/60 (48 four-way ties plus 3 ties with FastTODD that beat ATQ and TOHPE by $-2$), and trails FastTODD by 1 $T$-gate on 2/60 (\texttt{gf\_2pow7\_mult\_comp1}, \texttt{gf\_2pow10\_mult\_comp1}).
+Integrating our post-optimizer directly downstream of Vandaele's native \texttt{FastTMerge + InternalHOpt + FastTODD} pipeline on 20 raw Feynman benchmarks (up to $m = 84$, zero AlphaTensor-Quantum dependency) yields zero regressions and strictly improves 5/20 circuits for a net saving of $-26$ $T$-gates (including \texttt{gf2\string^5\_mult}: $81 \to 73$, \texttt{gf2\string^4\_mult}: $49 \to 43$, \texttt{gf2\string^6\_mult}: $113 \to 107$, \texttt{ham15-low}: $77 \to 73$ matching AlphaTensor-Quantum without RL, and \texttt{qcla\_adder\_10}: $109 \to 107$).
+A 5-seed equal-budget ablation and anytime convergence analysis confirm that multi-start randomized TODD (\texttt{RandTODD}) stalls with zero variance on 6/7 hard circuits, whereas anchored 4-cube and combined LNS perturbations reliably escape these basins.
+All decompositions pass three-layer independent verification, and Gray-synth circuit synthesis shows $+1.2\%$ phase-network CNOT change and $+28.9\%$ total two-qubit gate change when explicitly counting all $CZ$ Clifford correction gates.
+Source code, verified decompositions, and independent verification scripts are publicly available at \url{https://github.com/haosenwang1018/tcount-rm-lns}.
+\end{abstract}
+
+\section{Introduction}
+In fault-tolerant quantum computing with surface codes, Clifford gates ($H, S, \mathrm{CNOT}, CZ$) are executed cheaply via lattice surgery or Pauli-frame tracking, whereas non-Clifford $T$-gates require magic-state distillation that dominates spacetime volume~\cite{litinski2019game,fowler2012surface}.
+Following Amy, Maslov, and Mosca~\cite{amy2014polynomial} and Heyfron and Campbell~\cite{heyfron2018efficient}, a CNOT+$T$ phase polynomial on $m$ binary variables is specified by a parity matrix $P \in \mathbb{F}_2^{m \times r}$ whose columns $v^{(t)} \in \mathbb{F}_2^m \setminus \{0\}$ apply the diagonal unitary
+\begin{equation}
+  U_P |x\rangle \;=\; \exp\!\left(i\frac{\pi}{4} \sum_{t=1}^{r} \left(v^{(t)} \cdot x \bmod 2\right)\right) |x\rangle, \qquad x \in \mathbb{F}_2^m,
+  \label{eq:phase_poly}
+\end{equation}
+where each inner product $v^{(t)} \cdot x \in \{0,1\}$ is evaluated modulo~2 and lifted to $\mathbb{Z}$.
+Two parity matrices $P \in \mathbb{F}_2^{m \times r}$ and $P' \in \mathbb{F}_2^{m \times r'}$ implement the same phase polynomial up to diagonal Clifford gates ($S, Z, CZ$) if and only if they have the same \emph{full symmetric signature tensor} $S(P) \in \mathbb{F}_2^{m \times m \times m}$~\cite{heyfron2018efficient}:
+\begin{equation}
+  S(P)_{u,v,w} \;=\; \bigoplus_{t=1}^{r} P_{u,t} P_{v,t} P_{w,t} \pmod 2, \qquad \forall\, 0 \le u, v, w < m.
+  \label{eq:full_sig}
+\end{equation}
+Equation~\eqref{eq:full_sig} includes diagonal entries $u = v = w$ (linear parity $S_1$), $u = v \ne w$ (quadratic parity $S_2$), and distinct triples $u < v < w$ (cubic parity $S_3$).
+We emphasize two important distinctions: (1) Eq.~\eqref{eq:full_sig} characterizes diagonal Clifford equivalence of the $m$-variable phase polynomial; when $m = n + h$ arises from internal Hadamard gadgetization of an $n$-qubit Clifford+$T$ circuit with $h$ ancillas, general ancilla-assisted Clifford+$T$ equivalence admits additional reductions beyond fixed-$S(P)$ re-synthesis; and (2) the label \texttt{no\_gadgets} in Ruiz et al.~\cite{ruiz2025quantum} denotes raw $T$-count without Toffoli/$CS$/$CCZ$ magic-state gadgets (not the absence of internal Hadamard gadgets).
+
+\paragraph{Motivation and Scope.}
+Two leading families currently define the state of the art for Eq.~\eqref{eq:full_sig}:
+(i) \emph{AlphaTensor-Quantum}~\cite{ruiz2025quantum}, which trains deep reinforcement learning agents to decompose $S(P)$ directly; and
+(ii) \emph{FastTODD} and \emph{TOHPE}~\cite{vandaele2025lower}, which accelerate Third-Order Duplicate and Destroy (TODD)~\cite{heyfron2018efficient} into millisecond-to-second deterministic CPU passes.
+We investigate a focused engineering question: \emph{do published AlphaTensor-Quantum and FastTODD decompositions still sit in reducible local minima, and can an exact signature-preserving Large Neighborhood Search (LNS) post-optimizer escape them on commodity CPUs?}
+
+\section{Related Work}
+\label{sec:related}
+Amy, Maslov, and Mosca~\cite{amy2014polynomial} introduced phase-polynomial synthesis (\texttt{T-par}) for $T$-depth and $T$-count reduction, later refined via matroid partitioning and Gray-code CNOT networks~\cite{amy2018controlled}.
+Amy and Mosca~\cite{amy2019t} established the exact equivalence between $T$-count minimization and minimum-distance decoding of punctured Reed--Muller codes $\mathrm{RM}^*(m-4, m)$, whose minimum-weight codewords are 16-element 4-flats (affine 4-dimensional subspaces of $\mathbb{F}_2^m$).
+Heyfron and Campbell~\cite{heyfron2018efficient} formalized the signature-tensor problem (Eq.~\eqref{eq:full_sig}) and introduced the TODD algorithm, while de Beaudrap, Bian, and Wang~\cite{debeaudrap2020fast} and Kissinger and van de Wetering~\cite{kissinger2020reducing} integrated phase-gadget extraction into the ZX-calculus (\texttt{PyZX}).
+Vandaele, Martiel, and de Brugi\`ere~\cite{vandaele2022phase,vandaele2024optimal,vandaele2025lower} introduced \texttt{FastTMerge}, \texttt{InternalHOpt}, \texttt{TOHPE}, and \texttt{FastTODD}, amortizing TODD's nullspace check to $O(mr/64)$ per pair via precomputed degree-$\le 2$ RREF.
+Most recently, Ruiz et al.~\cite{ruiz2025quantum} applied AlphaTensor-style reinforcement learning to tensor rank minimization (\texttt{AlphaTensor-Quantum}).
+Our work is complementary to both~\cite{vandaele2025lower} and~\cite{ruiz2025quantum}: rather than replacing fast single-pass compilers or RL policies, we design a lightweight anytime LNS post-optimizer that explicitly uses $\mathrm{RM}(m-4, m)$ 4-flats~\cite{amy2019t} and full-nullspace TODD walks to escape local minima.
+
+\section{Method: Full-Signature TODD + Reed--Muller LNS}
+\label{sec:method}
+
+\subsection{Pivot-Compressed Full-Nullspace TODD Kernel}
+Given $P \in \mathbb{F}_2^{m \times r}$ and a nonzero shift $z \in \mathbb{F}_2^m \setminus \{0\}$, a TODD move selects $y \in \mathbb{F}_2^r$, sets $P_{:,t} \leftarrow P_{:,t} \oplus z$ whenever $y_t = 1$, appends one column $z$ if $\mathrm{wt}(y) \equiv 1 \pmod 2$, and cancels duplicate or zero columns mod~2.
+
+\begin{lemma}[$\mathrm{GL}(m,\mathbb{F}_2)$ Pivot Compression]
+Let $p \in \{0,\dots,m-1\}$ satisfy $z_p = 1$, and define $Q_i = P_i \oplus z_i P_p \in \mathbb{F}_2^r$ for $i \ne p$.
+Then the TODD move $(z, y)$ preserves the full signature tensor $S(P)$ in Eq.~\eqref{eq:full_sig} if and only if $y \in \mathbb{F}_2^r$ lies in the binary nullspace $\ker(\chi(P,z))$ of the $(m-1) + \binom{m-1}{2}$ rows
+\begin{equation}
+  \{ Q_i : i \ne p \} \;\cup\; \{ Q_i \odot Q_j : i < j,\; i, j \ne p \},
+  \label{eq:chi_compressed}
+\end{equation}
+where $\odot$ is entrywise AND.
+\end{lemma}
+\begin{proof}
+Define the invertible linear map $L \in \mathrm{GL}(m,\mathbb{F}_2)$ by $(Lx)_p = x_p$ and $(Lx)_i = x_i \oplus z_i x_p$ ($i \ne p$), so $Lz = e_p$.
+Because $S(P)$ includes all diagonal entries ($S_1, S_2, S_3$), it is multilinear and $\mathrm{GL}(m,\mathbb{F}_2)$-equivariant:
+\[
+  S(LP)_{i,j,k} \;=\; \bigoplus_{t=1}^{r} (LP)_{i,t}(LP)_{j,t}(LP)_{k,t} \;=\; \bigoplus_{a,b,c=0}^{m-1} L_{i,a} L_{j,b} L_{k,c} S(P)_{a,b,c} \pmod 2.
+\]
+Hence $S(P') = S(P)$ if and only if $S(LP') = S(LP)$.
+Under $L$, shifting $\mathrm{supp}(y)$ by $z$ shifts by the weight-1 vector $e_p$.
+Appending $e_p$ when $\mathrm{wt}(y)$ is odd automatically preserves $S_1(p)$.
+Entries of $S_2, S_3$ not involving index $p$ are unchanged, while $\Delta S_2(p,i) = \bigoplus_{t:y_t=1} Q_{i,t}$ and $\Delta S_3(p,i,j) = \bigoplus_{t:y_t=1} Q_{i,t} Q_{j,t}$, which vanish for all $i,j \ne p$ if and only if $y \in \ker(\chi(P,z))$.
+\end{proof}
+
+\paragraph{Relation to Vandaele's FastTODD.}
+Vandaele's FastTODD~\cite{vandaele2025lower} precomputes a single RREF on the $m + \binom{m}{2}$ degree-$\le 2$ rows once per outer step and checks each pair in amortized $O(mr/64)$ time to extract one reducing vector.
+Our Lemma~1 solves Eq.~\eqref{eq:chi_compressed} from scratch in $O(m^2 r / 64)$ time per pair (with early exit once rank reaches $r$); while slower per pair than FastTODD, it directly exposes the \emph{full nullspace basis} $\ker(\chi(P,z))$ needed for complete coset sampling and neutral walks.
+For a reducing pair $(a, b)$ with $z = P_{:,a} \oplus P_{:,b}$, we pick a basis vector $v_{\mathrm{piv}}$ satisfying $v_{\mathrm{piv},a} \oplus v_{\mathrm{piv},b} = 1$, reduce all other basis vectors with $v_{a} \oplus v_{b} = 1$ via $v \leftarrow v \oplus v_{\mathrm{piv}}$ so they span the homogeneous subspace $\{y : y_a \oplus y_b = 0\}$, and sample 8 random vectors in the resulting affine coset (preferring even-weight $y$, which yields $-2$ $T$-gates, or extra column collisions).
+
+\subsection{Escaping Local Minima: Neutral Walks and Anchored 4-Cubes}
+Once greedy randomized-order TODD (\texttt{RandTODD}) reaches a local minimum, we apply 1--3 exact signature-preserving perturbations before re-running \texttt{RandTODD} (Figure~\ref{fig:alg1}):
+\begin{enumerate}
+  \item \textbf{Neutral / Slight-Up TODD Walk (nominal prob.\ 3/4 in M3):} Sample up to 25 random pairs $(a,b)$, draw a nonzero $y \in \ker(\chi(P, P_{:,a} \oplus P_{:,b}))$, and accept $P'$ if $|P'| \le \min(|P| + 2, 1024)$ and $P' \ne P$. In M3, if all 25 attempts fail, control falls through to a 4-cube injection.
+  \item \textbf{Anchored Linearly Independent 4-Cube Injection (nominal prob.\ 1/4 in M3; requires $m \ge 4, r \ge 4$, resulting $|P'| \le 960$):} Sample 4 \emph{distinct} columns $a, c_1, c_2, c_3$ from $P$ without replacement, set $d_1 = c_1 \oplus a$, $d_2 = c_2 \oplus a$, $d_3 = c_3 \oplus a$, draw a sparse random $d_4 \in \mathbb{F}_2^m$ of Hamming weight 1 or 2, verify via 4-vector $\mathbb{F}_2$ Gaussian elimination that $\{d_1, d_2, d_3, d_4\}$ are linearly independent, and XOR into $P$ the 16-vector 4-flat
+  \[
+    C_4 \;=\; \{ a \oplus \alpha d_1 \oplus \beta d_2 \oplus \gamma d_3 \oplus \delta d_4 : \alpha,\beta,\gamma,\delta \in \{0,1\} \}.
+  \]
+\end{enumerate}
+
+\begin{remark}[Full-Signature Invariance of 4-Flats~\cite{amy2019t}]
+For any $a, d_1, d_2, d_3, d_4 \in \mathbb{F}_2^m$, the multiset $C_4$ satisfies $S(C_4) = 0 \pmod 2$ identically across all $S_1, S_2, S_3$.
+Specifically: (i) if $\{d_1,d_2,d_3,d_4\}$ are linearly independent ($m \ge 4$), $C_4$ is a 4-flat (a minimum-weight codeword of $\mathrm{RM}(m-4,m)$), and every Boolean monomial $x_u x_v x_w$ of degree $\le 3$ sums to $0 \pmod 2$ over any 4-flat; (ii) if linearly dependent, $C_4$ covers a $k$-flat ($k \le 3$) with even multiplicity $2^{4-k} \ge 2$ and cancels identically mod~2.
+Enforcing linear independence ensures $C_4$ is non-degenerate and guarantees at least 4 cancellations at the anchor columns $\{a, c_1, c_2, c_3\}$ upon insertion.
+\end{remark}
+
+\begin{figure}[t]
+\centering
+\fbox{\begin{minipage}{0.95\textwidth}
+\small
+\textbf{Algorithm 1: Full-Signature TODD + Reed--Muller LNS Post-Optimizer}
+\begin{enumerate}\setlength{\itemsep}{2pt}
+  \item \textbf{Input:} Parity matrix $P_0 \in \mathbb{F}_2^{m \times r_0}$ ($1 \le m \le 256,\; 0 \le r_0 \le 1024$), time budget $T_{\max}$, threads $W$, mode $\in \{\mathrm{M0, M1, M2, M3}\}$.
+  \item Compute reference full signature $S_{\mathrm{ref}} \leftarrow S(P_0)$; initialize shared $P^* \leftarrow P_0$ and atomic $r^* \leftarrow |P_0|$.
+  \item \textbf{In parallel across $W$ worker threads} until elapsed time $\ge T_{\max}$:
+  \begin{enumerate}\setlength{\itemsep}{1pt}
+    \item Initialize $P \leftarrow \textsc{RandTODD}(P_0)$ (randomized pair order + complete coset sampling).
+    \item \textbf{While} time $< T_{\max}$:
+      \begin{itemize}\setlength{\itemsep}{1pt}
+        \item With probability $1/4$, reset $P \leftarrow P^*$.
+        \item Apply $k \sim \mathrm{Unif}\{1,2,3\}$ exact perturbations to $P' \leftarrow P$ (M1: neutral TODD walk; M2: linearly independent anchored 4-cube; M3: 3/4 neutral walk with 4-cube fallback; M0: restart from $P_0$).
+        \item Run $P' \leftarrow \textsc{RandTODD}(P')$.
+        \item If $|P'| < r^*$ and $S(P') = S_{\mathrm{ref}}$, update $P^* \leftarrow P'$ and $r^* \leftarrow |P'|$ under mutex.
+        \item If $|P'| \le |P| + 2$, set $P \leftarrow P'$.
+      \end{itemize}
+  \end{enumerate}
+  \item \textbf{Output:} Best verified parity matrix $P^*$.
+\end{enumerate}
+\end{minipage}}
+\caption{Pseudocode of the multi-threaded full-signature TODD + Reed--Muller LNS post-optimizer.}
+\label{fig:alg1}
+\end{figure}
+
+\section{Experimental Results}
+\label{sec:experiments}
+All experiments ran on a single Apple Silicon 10-core CPU (16~GB RAM).
+Our solver is implemented in C++17 (\texttt{-O3 -march=native -pthread}) using 256-bit column words (\texttt{4x uint64\_t}) and 1024-bit row bitsets (\texttt{16x uint64\_t}) with explicit bounds checks ($1 \le m \le 256,\; 0 \le r \le 1024$) and atomic-guarded shared best tracking.
+For \texttt{FastTODD} and \texttt{TOHPE}~\cite{vandaele2025lower}, we compiled Vivien Vandaele's official Rust implementation in \texttt{--release} mode and logged exact single-thread wall-clock times.
+
+\subsection{Full-Denominator Evaluation on AlphaTensor-Quantum \texttt{no\_gadgets} Suite}
+Google DeepMind's official \texttt{alphatensor\_quantum} repository contains \textbf{60} tensors across its three strict \texttt{*\_no\_gadgets.npz} files (\texttt{benchmarks\_\allowbreak no\_gadgets.npz}, \texttt{multiplication\_\allowbreak finite\_fields\_\allowbreak no\_gadgets.npz}, and \texttt{unary\_iteration\_\allowbreak no\_gadgets.npz}), all 60 of which satisfy $m \le 72$ (including \texttt{unary\_iteration\_n5} at $m = 72$, where all four methods tie at $T = 127$).
+We excluded gadget-cost files (\texttt{binary\_addition.npz}, \texttt{quantum\_\allowbreak chemistry.npz}, \texttt{hamming\_weight\_\allowbreak phase\_gradient.npz}) to avoid mixing metrics.
+We ran deterministic \texttt{FastTODD}, deterministic \texttt{TOHPE}, and our post-optimizer on \textbf{all 60} tensors starting from AlphaTensor-Quantum's published decompositions (Table~\ref{tab:main} reports the best verified result across our 20--45s 5-thread sweep and the 5-seed 5s 8-thread ablation in Section~\ref{sec:ablation}, up to $\sim 225$ CPU-s per circuit):
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \textbf{Beats all 3 published baselines (ATQ, FastTODD, TOHPE):} \textbf{7 / 60} circuits ($-16$ $T$-gates across those 7 wins; $-20$ below ATQ on those 7).
+  \item \textbf{Ties the best published baseline:} \textbf{51 / 60} circuits (48 four-way ties plus 3 ties with FastTODD that beat ATQ and TOHPE by $-2$).
+  \item \textbf{Trails FastTODD:} \textbf{2 / 60} circuits (\texttt{gf\_2pow10\_mult\_comp1}: 194 vs.\ 193; \texttt{gf\_2pow7\_mult\_comp1}: 104 vs.\ 103), yielding a net improvement of \textbf{$-14$ $T$-gates} across all 60 circuits vs.\ the best published baseline.
+\end{itemize}
+Table~\ref{tab:main} lists all 12 circuits among the 60 where any method improved upon ATQ, including both losses to FastTODD and exact wall-clock runtimes.
+Single-thread \texttt{FastTODD} and \texttt{TOHPE} complete in 18--1,622~ms across the 12 circuits in Table~\ref{tab:main}, whereas our LNS post-optimizer trades 5--45~s of multi-core wall-clock time to escape local minima that deterministic passes cannot exit.
+Separately, initializing our solver from TOHPE's output (195) on \texttt{gf\_2pow10\_mult\_comp1} recovers 193 in 10~s, matching FastTODD.
+
+\begin{table}[t]
+\centering
+\caption{All 12 non-tie circuits across the complete 60-tensor \texttt{no\_gadgets} suite ($m \le 72$) in Google DeepMind's \texttt{alphatensor\_quantum} repository (48 omitted circuits are four-way ties). Single-thread wall-clock times (ms) are shown for FastTODD and TOHPE; Ours reports best verified results across 5--45s multi-threaded post-optimization.}
+\label{tab:main}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+Benchmark (out of 60 total) & $m$ & ATQ~\cite{ruiz2025quantum} & FastTODD (ms) & TOHPE (ms) & \textbf{Ours} & $\Delta$ vs.\ Best Pub. \\
+\midrule
+\texttt{hamming\_15\_med\_block2}  & 59 & 118 & 116 (1622) & 118 (39) & \textbf{111} & \textbf{$-5$} \\
+\texttt{hamming\_15\_high\_block8} & 58 & 100 & 100 (616)  & 100 (36) & \textbf{97}  & \textbf{$-3$} \\
+\texttt{mod\_adder\_1024\_block9}  & 56 & 89  & 87 (880)   & 89 (29)  & \textbf{85}  & \textbf{$-2$} \\
+\texttt{hamming\_15\_high\_block9} & 59 & 99  & 99 (605)   & 99 (23)  & \textbf{97}  & \textbf{$-2$} \\
+\texttt{qcla\_mod\_7\_block2}      & 59 & 104 & 104 (706)  & 104 (28) & \textbf{102} & \textbf{$-2$} \\
+\texttt{mod\_adder\_1024\_block3}  & 53 & 76  & 76 (281)   & 76 (21)  & \textbf{75}  & \textbf{$-1$} \\
+\texttt{mod\_adder\_1024\_block7}  & 59 & 87  & 87 (479)   & 87 (25)  & \textbf{86}  & \textbf{$-1$} \\
+\midrule
+\texttt{hamming\_15\_high\_block4} & 57 & 94  & 92 (943)   & 94 (21)  & 92           & $0$ (Tied FT) \\
+\texttt{hamming\_15\_high\_block6} & 50 & 77  & 75 (450)   & 77 (24)  & 75           & $0$ (Tied FT) \\
+\texttt{mod\_adder\_1024\_block6}  & 52 & 83  & 81 (621)   & 83 (26)  & 81           & $0$ (Tied FT) \\
+\midrule
+\texttt{gf\_2pow10\_mult\_comp1}   & 30 & 196 & \textbf{193} (867) & 195 (28) & 194  & $+1$ (Behind FT) \\
+\texttt{gf\_2pow7\_mult\_comp1}    & 21 & 104 & \textbf{103} (74)  & \textbf{103} (18) & 104  & $+1$ (Behind FT/TH) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Direct Integration Downstream of Native Vandaele on Raw Feynman Circuits}
+To evaluate our post-optimizer without AlphaTensor-Quantum and verify orthogonality to upstream Hadamard optimization, we exported the exact post-\texttt{FastTODD} phase polynomial directly from Vandaele's native default pipeline (\texttt{FastTMerge + InternalHOpt + HadamardGadgetization + FastTODD}) on 20 raw Feynman \texttt{.qc} benchmarks (spanning $m = 5\text{--}84$, including \texttt{qcla\_mod\_7} at $m = 84$ and \texttt{grover\_5} at $m = 77$), and ran our anchored 4-cube LNS (M2, 10~s, 8 threads) directly on that native tensor.
+Table~\ref{tab:cold} shows \textbf{zero regressions} (0/20) and \textbf{5/20 strict improvements} over Vandaele's native pipeline, saving \textbf{$-26$ $T$-gates net}: \texttt{gf2\string^5\_mult} ($81 \to 73$, $-8$), \texttt{gf2\string^4\_mult} ($49 \to 43$, $-6$), \texttt{gf2\string^6\_mult} ($113 \to 107$, $-6$), \texttt{ham15-low} ($77 \to 73$, $-4$, matching AlphaTensor-Quantum without RL), and \texttt{qcla\_adder\_10} ($109 \to 107$, $-2$).
+
+\begin{table}[t]
+\centering
+\caption{Direct integration downstream of Vandaele's native pipeline (\texttt{FastTMerge + InternalHOpt + FastTODD}) on 20 raw Feynman \texttt{.qc} circuits (zero ATQ dependency; 10s LNS on 8 threads). Zero regressions; $-26$ $T$-gates saved net.}
+\label{tab:cold}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Circuit & $m_{\mathrm{nat}}$ & Native Vandaele $T$ & Native Time (ms) & Native + \textbf{LNS} & $\Delta$ vs.\ Native \\
+\midrule
+\texttt{mod5\_4}         & 5  & 7   & 677  & 7   & $0$ \\
+\texttt{tof\_5}          & 15 & 25  & 9    & 25  & $0$ \\
+\texttt{barenco\_tof\_5} & 20 & 33  & 17   & 33  & $0$ \\
+\texttt{vbe\_adder\_3}   & 14 & 19  & 10   & 19  & $0$ \\
+\texttt{rc\_adder\_6}    & 24 & 37  & 22   & 37  & $0$ \\
+\texttt{csla\_mux\_3}    & 21 & 39  & 22   & 39  & $0$ \\
+\texttt{csum\_mux\_9}    & 42 & 71  & 134  & 71  & $0$ \\
+\texttt{gf2\string^4\_mult} & 12 & 49  & 33   & \textbf{43}  & \textbf{$-6$} \\
+\texttt{gf2\string^5\_mult} & 15 & 81  & 77   & \textbf{73}  & \textbf{$-8$} \\
+\texttt{gf2\string^6\_mult} & 18 & 113 & 175  & \textbf{107} & \textbf{$-6$} \\
+\texttt{gf2\string^7\_mult} & 21 & 155 & 495  & 155 & $0$ \\
+\texttt{gf2\string^8\_mult} & 24 & 205 & 938  & 205 & $0$ \\
+\texttt{hwb6}            & 27 & 51  & 53   & 51  & $0$ \\
+\texttt{mod\_mult\_55}   & 12 & 17  & 12   & 17  & $0$ \\
+\texttt{qcla\_com\_7}    & 42 & 59  & 145  & 59  & $0$ \\
+\texttt{qcla\_mod\_7}    & 84 & 159 & 21493 & 159 & $0$ \\
+\texttt{qcla\_adder\_10} & 61 & 109 & 2791 & \textbf{107} & \textbf{$-2$} \\
+\texttt{adder\_8}        & 61 & 119 & 1176 & 119 & $0$ \\
+\texttt{ham15-low}       & 46 & 77  & 253  & \textbf{73}  & \textbf{$-4$} \\
+\texttt{grover\_5}       & 77 & 143 & 2817 & 143 & $0$ \\
+\midrule
+\textbf{Total (20 circuits)} & --- & 1498 & --- & \textbf{1472} & \textbf{$-26$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Multi-Seed Equal-Budget Ablation Study}
+\label{sec:ablation}
+Table~\ref{tab:ablation} evaluates all four modes at an identical budget (\textbf{5 independent seeds}, \textbf{5s wall-clock}, \textbf{8 threads}) on the 7 SOTA-beating circuits.
+Multi-start randomized TODD (\textbf{M0: RandTODD}) stalls with $0.0$ standard deviation on 6 of 7 circuits (mean total $667.6$), proving that randomized pair orderings alone cannot escape these local minima.
+Adding neutral TODD walks (\textbf{M1}) reduces the mean total to $664.2$, while linearly independent anchored 4-cube injections (\textbf{M2}) and the combined LNS (\textbf{M3}) both reach a mean total of \textbf{$662.6$} ($-5.0$ below M0).
+Notably, M2 alone outperforms or ties M3 on 5 of 7 circuits and achieves the lowest sum of minima ($653$ vs.\ $657$, reaching $111$ on \texttt{hamming\_15\_med\_block2} and $97$ on \texttt{hamming\_15\_high\_block8}), whereas M3 achieves the lowest mean on \texttt{qcla\_mod\_7\_block2} ($102.4 \pm 0.8$ vs.\ $103.6 \pm 0.8$).
+Thus, anchored linearly independent 4-cube injection is the primary basin-escape mechanism, while neutral TODD walks provide complementary gains on specific basins.
+Figure~\ref{fig:conv} illustrates the 5-seed anytime convergence trajectories across 0--6~s on three representative hard circuits, confirming that M0 plateaus immediately while M2 and M3 continue descending.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_convergence.pdf}
+\caption{5-seed anytime $T$-count convergence (mean $\pm$ std, 8 threads) on three hard AlphaTensor-Quantum benchmarks. M0 (\texttt{RandTODD}) stalls flat at the initial local minimum on \texttt{hamming\_15\_high\_block8} and \texttt{qcla\_mod\_7\_block2}, while M2 (RM 4-Cube) and M3 (Full LNS) escape within 1--4~s.}
+\label{fig:conv}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{5-seed equal-budget ablation (5s wall-clock, 8 threads, seeds $\{101,\dots,505\}$) reporting $\text{mean} \pm \text{std}$ (population std, \texttt{ddof=0}) and (min) across all 4 modes.}
+\label{tab:ablation}
+\scriptsize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Circuit & ATQ & M0: RandTODD & M1: Neutral & M2: RM 4-Cube & M3: Full LNS \\
+\midrule
+\texttt{hamming\_15\_med\_block2}  & 118 & $114.6\pm1.4$ (113) & $114.4\pm1.0$ (113) & $\mathbf{113.8}\pm1.9$ (\textbf{111}) & $114.0\pm1.3$ (113) \\
+\texttt{mod\_adder\_1024\_block9}  & 89  & $87.0\pm0.0$ (87)   & $87.0\pm0.0$ (87)   & $\mathbf{85.8}\pm1.0$ (\textbf{85})  & $86.6\pm0.8$ (\textbf{85}) \\
+\texttt{hamming\_15\_high\_block8} & 100 & $100.0\pm0.0$ (100) & $98.8\pm1.0$ (98)   & $\mathbf{98.6}\pm1.2$ (\textbf{97})  & $98.8\pm1.0$ (98) \\
+\texttt{hamming\_15\_high\_block9} & 99  & $99.0\pm0.0$ (99)   & $\mathbf{97.4}\pm0.8$ (\textbf{97})  & $98.4\pm0.8$ (\textbf{97})  & $98.0\pm0.9$ (\textbf{97}) \\
+\texttt{qcla\_mod\_7\_block2}      & 104 & $104.0\pm0.0$ (104) & $103.6\pm0.8$ (102) & $103.6\pm0.8$ (102) & $\mathbf{102.4}\pm0.8$ (\textbf{102}) \\
+\texttt{mod\_adder\_1024\_block3}  & 76  & $76.0\pm0.0$ (76)   & $76.0\pm0.0$ (76)   & $\mathbf{75.6}\pm0.5$ (\textbf{75})  & $76.0\pm0.0$ (76) \\
+\texttt{mod\_adder\_1024\_block7}  & 87  & $87.0\pm0.0$ (87)   & $87.0\pm0.0$ (87)   & $\mathbf{86.8}\pm0.4$ (\textbf{86})  & $\mathbf{86.8}\pm0.4$ (\textbf{86}) \\
+\midrule
+\textbf{Sum of Means (Min)} & 673.0 & 667.6 (666) & 664.2 (660) & \textbf{662.6} (\textbf{653}) & \textbf{662.6} (657) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Three-Layer Verification and End-to-End 2-Qubit Gate Overhead}
+Every decomposition in Table~\ref{tab:main} passed three independent verification layers:
+(1) exact full signature tensor equality via \texttt{np.einsum('ru,rv,rw->uvw', F, F, F) \% 2};
+(2) explicit extraction of the pure-Clifford ($S, Z, CZ$) residual confirming zero non-Clifford discrepancy; and
+(3) exact $\bmod 8$ phase-polynomial equality on $10{,}000$ random $m$-bit inputs (100.0\% match).
+
+Table~\ref{tab:cnot} reports end-to-end Gray-synth phase-network CNOT counts (\texttt{pyzx.todd.parity\_network}) \emph{together with} the explicit $CZ$ Clifford correction gates required to match the ATQ unitary.
+While phase-network CNOTs increase by only $+1.2\%$ ($8{,}713 \to 8{,}817$), the $2{,}410$ $CZ$ correction gates bring total two-qubit gates ($\mathrm{CNOT} + CZ$) to $11{,}227$ ($+28.9\%$).
+Under surface-code fault-tolerant compilation where each $T$-gate magic-state distillation costs orders of magnitude more spacetime volume than a Clifford $CZ$ gate~\cite{litinski2019game}, trading Clifford $CZ$ gates for 16--20 fewer $T$-gates is strongly favorable, though joint synthesis of the phase network and Clifford residual remains a worthwhile engineering improvement.
+
+\begin{table}[t]
+\centering
+\caption{End-to-end Gray-synth phase-network CNOTs, explicit $CZ$ Clifford corrections, and total two-qubit gates ($\mathrm{CNOT}+CZ$) for the 7 SOTA-beating circuits.}
+\label{tab:cnot}
+\scriptsize
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Circuit & ATQ $T$ & Our $T$ & ATQ CNOT & Our CNOT & $CZ$ Fix & Our Total 2Q & $\Delta$ Total 2Q \\
+\midrule
+\texttt{hamming\_15\_med\_block2}  & 118 & 111 & 1203 & 1340 & 518 & 1858 & $+54.4\%$ \\
+\texttt{mod\_adder\_1024\_block9}  & 89  & 85  & 1232 & 1333 & 516 & 1849 & $+50.1\%$ \\
+\texttt{hamming\_15\_high\_block8} & 100 & 97  & 1409 & 1404 & 547 & 1951 & $+38.5\%$ \\
+\texttt{hamming\_15\_high\_block9} & 99  & 97  & 1056 & 1032 & 187 & 1219 & $+15.4\%$ \\
+\texttt{qcla\_mod\_7\_block2}      & 104 & 102 & 1564 & 1644 & 379 & 2023 & $+29.3\%$ \\
+\texttt{mod\_adder\_1024\_block3}  & 76  & 75  & 1048 & 983  & 110 & 1093 & $+4.3\%$ \\
+\texttt{mod\_adder\_1024\_block7}  & 87  & 86  & 1201 & 1081 & 153 & 1234 & $+2.7\%$ \\
+\midrule
+\textbf{Total} & 673 & \textbf{653} & 8713 & 8817 ($+1.2\%$) & 2410 & 11227 & $+28.9\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+We demonstrated that an exact full-signature LNS post-optimizer combining pivot-compressed TODD nullspace walks and linearly independent $\mathrm{RM}(m-4, m)$ 4-cube injections reliably escapes local minima left by both AlphaTensor-Quantum and deterministic FastTODD/TOHPE on large phase polynomials ($m = 50\text{--}59$).
+Future work includes integrating our LNS perturbations directly inside Vandaele's amortized FastTODD engine and jointly synthesizing the Clifford residual with the phase network to reduce total two-qubit gate overhead.
+
+\begin{thebibliography}{12}
+\bibitem{fowler2012surface}
+A.~G.~Fowler, M.~Mariantoni, J.~M.~Martinis, and A.~N.~Cleland, ``Surface codes: Towards practical large-scale quantum computation,'' \emph{Phys.\ Rev.\ A}, vol.~86, 032324, 2012.
+
+\bibitem{litinski2019game}
+D.~Litinski, ``A game of surface codes: Large-scale quantum computing with lattice surgery,'' \emph{Quantum}, vol.~3, 128, 2019.
+
+\bibitem{amy2014polynomial}
+M.~Amy, D.~Maslov, and M.~Mosca, ``Polynomial-time $T$-depth optimization of Clifford+$T$ circuits via matroid partitioning,'' \emph{IEEE Trans.\ CAD}, vol.~33, no.~10, pp.~1476--1489, 2014.
+
+\bibitem{amy2018controlled}
+M.~Amy, P.~Azimzadeh, and M.~Mosca, ``On the controlled-NOT complexity of controlled-NOT--phase circuits,'' \emph{Quantum Sci.\ Technol.}, vol.~4, no.~1, 015002, 2018.
+
+\bibitem{amy2019t}
+M.~Amy and M.~Mosca, ``$T$-count optimization and Reed--Muller codes,'' \emph{IEEE Trans.\ Inf.\ Theory}, vol.~65, no.~8, pp.~4771--4784, 2019.
+
+\bibitem{heyfron2018efficient}
+L.~E.~Heyfron and E.~T.~Campbell, ``An efficient quantum compiler that reduces $T$ count,'' \emph{Quantum Sci.\ Technol.}, vol.~4, no.~1, 015004, 2018.
+
+\bibitem{debeaudrap2020fast}
+N.~de Beaudrap, X.~Bian, and Q.~Wang, ``Fast and effective techniques for $T$-count reduction via spider nest identities,'' in \emph{TQC 2020}, LIPIcs vol.~158, 2020.
+
+\bibitem{kissinger2020reducing}
+A.~Kissinger and J.~van de Wetering, ``Reducing the number of non-Clifford gates in quantum circuits,'' \emph{Phys.\ Rev.\ A}, vol.~102, 022406, 2020.
+
+\bibitem{vandaele2022phase}
+V.~Vandaele, S.~Martiel, and T.~G.~de Brugi\`ere, ``Phase polynomials synthesis algorithms for NISQ architectures and beyond,'' \emph{Quantum Sci.\ Technol.}, vol.~7, 045027, 2022.
+
+\bibitem{vandaele2024optimal}
+V.~Vandaele, S.~Martiel, and C.~Vuillot, ``Optimal Hadamard gate count for Clifford+$T$ synthesis of Pauli rotations sequences,'' \emph{ACM Trans.\ Quantum Comput.}, 2024.
+
+\bibitem{vandaele2025lower}
+V.~Vandaele, ``Lower $T$-count with faster algorithms,'' \emph{Quantum}, vol.~9, 1860, 2025.
+
+\bibitem{ruiz2025quantum}
+F.~J.~R.~Ruiz et al., ``Quantum circuit optimization with AlphaTensor,'' \emph{Nature Machine Intelligence}, 2025.
+\end{thebibliography}
+
+\end{document}

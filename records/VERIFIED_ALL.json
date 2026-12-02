@@ -1,0 +1,167 @@
+[
+  {
+    "key": "hamming_15_med_block2",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 59,
+    "atq_sota_t": 118,
+    "new_t": 111,
+    "saved_t": 7,
+    "clifford_fix": {
+      "S_or_Sdg": 28,
+      "Z": 12,
+      "CZ": 518
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "mod_adder_1024_block9",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 56,
+    "atq_sota_t": 89,
+    "new_t": 85,
+    "saved_t": 4,
+    "clifford_fix": {
+      "S_or_Sdg": 23,
+      "Z": 14,
+      "CZ": 516
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "gf_2pow10_mult_comp1",
+    "npz": "multiplication_finite_fields_no_gadgets.npz",
+    "m": 30,
+    "atq_sota_t": 196,
+    "new_t": 194,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 5,
+      "Z": 0,
+      "CZ": 72
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "hamming_15_high_block4",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 57,
+    "atq_sota_t": 94,
+    "new_t": 92,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 13,
+      "Z": 0,
+      "CZ": 78
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "hamming_15_high_block6",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 50,
+    "atq_sota_t": 77,
+    "new_t": 75,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 21,
+      "Z": 0,
+      "CZ": 210
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "hamming_15_high_block8",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 58,
+    "atq_sota_t": 100,
+    "new_t": 97,
+    "saved_t": 3,
+    "clifford_fix": {
+      "S_or_Sdg": 28,
+      "Z": 7,
+      "CZ": 547
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "hamming_15_high_block9",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 59,
+    "atq_sota_t": 99,
+    "new_t": 97,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 7,
+      "Z": 9,
+      "CZ": 187
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "mod_adder_1024_block6",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 52,
+    "atq_sota_t": 83,
+    "new_t": 81,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 24,
+      "Z": 0,
+      "CZ": 266
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "qcla_mod_7_block2",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 59,
+    "atq_sota_t": 104,
+    "new_t": 102,
+    "saved_t": 2,
+    "clifford_fix": {
+      "S_or_Sdg": 10,
+      "Z": 21,
+      "CZ": 379
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "mod_adder_1024_block3",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 53,
+    "atq_sota_t": 76,
+    "new_t": 75,
+    "saved_t": 1,
+    "clifford_fix": {
+      "S_or_Sdg": 0,
+      "Z": 10,
+      "CZ": 110
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  },
+  {
+    "key": "mod_adder_1024_block7",
+    "npz": "benchmarks_no_gadgets.npz",
+    "m": 59,
+    "atq_sota_t": 87,
+    "new_t": 86,
+    "saved_t": 1,
+    "clifford_fix": {
+      "S_or_Sdg": 0,
+      "Z": 20,
+      "CZ": 153
+    },
+    "random_10k_exact_match": true,
+    "einsum_full_tensor_match": true
+  }
+]

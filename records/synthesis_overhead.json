@@ -1,0 +1,79 @@
+[
+  {
+    "key": "hamming_15_med_block2",
+    "m": 59,
+    "atq_t": 118,
+    "atq_cnot": 1203,
+    "our_t": 111,
+    "our_cnot": 1340,
+    "clifford_s": 28,
+    "clifford_z": 12,
+    "clifford_cz": 518
+  },
+  {
+    "key": "mod_adder_1024_block9",
+    "m": 56,
+    "atq_t": 89,
+    "atq_cnot": 1232,
+    "our_t": 85,
+    "our_cnot": 1333,
+    "clifford_s": 23,
+    "clifford_z": 14,
+    "clifford_cz": 516
+  },
+  {
+    "key": "hamming_15_high_block8",
+    "m": 58,
+    "atq_t": 100,
+    "atq_cnot": 1409,
+    "our_t": 97,
+    "our_cnot": 1404,
+    "clifford_s": 28,
+    "clifford_z": 7,
+    "clifford_cz": 547
+  },
+  {
+    "key": "hamming_15_high_block9",
+    "m": 59,
+    "atq_t": 99,
+    "atq_cnot": 1056,
+    "our_t": 97,
+    "our_cnot": 1032,
+    "clifford_s": 7,
+    "clifford_z": 9,
+    "clifford_cz": 187
+  },
+  {
+    "key": "qcla_mod_7_block2",
+    "m": 59,
+    "atq_t": 104,
+    "atq_cnot": 1564,
+    "our_t": 102,
+    "our_cnot": 1644,
+    "clifford_s": 10,
+    "clifford_z": 21,
+    "clifford_cz": 379
+  },
+  {
+    "key": "mod_adder_1024_block3",
+    "m": 53,
+    "atq_t": 76,
+    "atq_cnot": 1048,
+    "our_t": 75,
+    "our_cnot": 983,
+    "clifford_s": 0,
+    "clifford_z": 10,
+    "clifford_cz": 110
+  },
+  {
+    "key": "mod_adder_1024_block7",
+    "m": 59,
+    "atq_t": 87,
+    "atq_cnot": 1201,
+    "our_t": 86,
+    "our_cnot": 1081,
+    "clifford_s": 0,
+    "clifford_z": 20,
+    "clifford_cz": 153
+  }
+]

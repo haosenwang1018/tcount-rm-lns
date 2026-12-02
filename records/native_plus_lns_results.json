@@ -1,0 +1,162 @@
+[
+  {
+    "circuit": "mod5_4",
+    "m_native": 5,
+    "native_fasttodd_t": 7,
+    "native_ms": 677.0,
+    "native_plus_lns_t": 7,
+    "delta": 0
+  },
+  {
+    "circuit": "tof_5",
+    "m_native": 15,
+    "native_fasttodd_t": 25,
+    "native_ms": 8.6,
+    "native_plus_lns_t": 25,
+    "delta": 0
+  },
+  {
+    "circuit": "barenco_tof_5",
+    "m_native": 20,
+    "native_fasttodd_t": 33,
+    "native_ms": 16.5,
+    "native_plus_lns_t": 33,
+    "delta": 0
+  },
+  {
+    "circuit": "vbe_adder_3",
+    "m_native": 14,
+    "native_fasttodd_t": 19,
+    "native_ms": 10.1,
+    "native_plus_lns_t": 19,
+    "delta": 0
+  },
+  {
+    "circuit": "rc_adder_6",
+    "m_native": 24,
+    "native_fasttodd_t": 37,
+    "native_ms": 22.1,
+    "native_plus_lns_t": 37,
+    "delta": 0
+  },
+  {
+    "circuit": "csla_mux_3",
+    "m_native": 21,
+    "native_fasttodd_t": 39,
+    "native_ms": 22.3,
+    "native_plus_lns_t": 39,
+    "delta": 0
+  },
+  {
+    "circuit": "csum_mux_9",
+    "m_native": 42,
+    "native_fasttodd_t": 71,
+    "native_ms": 133.8,
+    "native_plus_lns_t": 71,
+    "delta": 0
+  },
+  {
+    "circuit": "gf2^4_mult",
+    "m_native": 12,
+    "native_fasttodd_t": 49,
+    "native_ms": 33.0,
+    "native_plus_lns_t": 43,
+    "delta": -6
+  },
+  {
+    "circuit": "gf2^5_mult",
+    "m_native": 15,
+    "native_fasttodd_t": 81,
+    "native_ms": 76.5,
+    "native_plus_lns_t": 73,
+    "delta": -8
+  },
+  {
+    "circuit": "gf2^6_mult",
+    "m_native": 18,
+    "native_fasttodd_t": 113,
+    "native_ms": 174.6,
+    "native_plus_lns_t": 107,
+    "delta": -6
+  },
+  {
+    "circuit": "gf2^7_mult",
+    "m_native": 21,
+    "native_fasttodd_t": 155,
+    "native_ms": 494.8,
+    "native_plus_lns_t": 155,
+    "delta": 0
+  },
+  {
+    "circuit": "gf2^8_mult",
+    "m_native": 24,
+    "native_fasttodd_t": 205,
+    "native_ms": 938.2,
+    "native_plus_lns_t": 205,
+    "delta": 0
+  },
+  {
+    "circuit": "hwb6",
+    "m_native": 27,
+    "native_fasttodd_t": 51,
+    "native_ms": 53.3,
+    "native_plus_lns_t": 51,
+    "delta": 0
+  },
+  {
+    "circuit": "mod_mult_55",
+    "m_native": 12,
+    "native_fasttodd_t": 17,
+    "native_ms": 11.6,
+    "native_plus_lns_t": 17,
+    "delta": 0
+  },
+  {
+    "circuit": "qcla_com_7",
+    "m_native": 42,
+    "native_fasttodd_t": 59,
+    "native_ms": 145.0,
+    "native_plus_lns_t": 59,
+    "delta": 0
+  },
+  {
+    "circuit": "qcla_mod_7",
+    "m_native": 84,
+    "native_fasttodd_t": 159,
+    "native_ms": 21493.0,
+    "native_plus_lns_t": 159,
+    "delta": 0
+  },
+  {
+    "circuit": "qcla_adder_10",
+    "m_native": 61,
+    "native_fasttodd_t": 109,
+    "native_ms": 2790.7,
+    "native_plus_lns_t": 107,
+    "delta": -2
+  },
+  {
+    "circuit": "adder_8",
+    "m_native": 61,
+    "native_fasttodd_t": 119,
+    "native_ms": 1176.0,
+    "native_plus_lns_t": 119,
+    "delta": 0
+  },
+  {
+    "circuit": "ham15-low",
+    "m_native": 46,
+    "native_fasttodd_t": 77,
+    "native_ms": 252.7,
+    "native_plus_lns_t": 73,
+    "delta": -4
+  },
+  {
+    "circuit": "grover_5",
+    "m_native": 77,
+    "native_fasttodd_t": 143,
+    "native_ms": 2817.4,
+    "native_plus_lns_t": 143,
+    "delta": 0
+  }
+]
